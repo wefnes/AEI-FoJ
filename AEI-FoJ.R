@@ -5,6 +5,7 @@
 library(tidyverse)
 library(stringr)
 library(readr)
+library(openxlsx)
 
 ## Turning off scientific notation ##
 
@@ -131,3 +132,29 @@ role_summary <- task2soc_split %>%
     augmentation_pct = if_else(total > 0, 100 * augmentation / total, NA_real_)
   ) %>%
   arrange(desc(total))
+
+# ----------- 5) match with FoJ-ONET matched dataset ----
+
+foj <- openxlsx::read.xlsx("foj_ONET_matched_2025.xlsx")
+
+merged <- role_summary %>%
+  left_join(
+    foj %>%
+      select(JobFam = Job.Fam, Occupation, Code),
+    by = c("onet_soc_code" = "Code")
+  )
+
+
+# ----------- 6) match with foj_netgrowthd dataset -----
+
+netgrowth <- read.xlsx("netgrowth_filtered.xlsx")
+
+merged <- merged %>% 
+  left_join(
+    netgrowth %>% 
+      select(option, recalc),
+    by = c("Occupation" = "option")
+  )
+
+merged <- merged %>% 
+  drop_na(Occupation)
