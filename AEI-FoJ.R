@@ -6,6 +6,8 @@ library(tidyverse)
 library(stringr)
 library(readr)
 library(openxlsx)
+library(tidyr)
+library(dplyr)
 
 ## Turning off scientific notation ##
 
@@ -145,7 +147,7 @@ merged <- role_summary %>%
   )
 
 
-# ----------- 6) match with foj_netgrowthd dataset -----
+# ----------- 6) match with foj_netgrowth dataset -----
 
 netgrowth <- read.xlsx("netgrowth_filtered.xlsx")
 
@@ -157,4 +159,61 @@ merged <- merged %>%
   )
 
 merged <- merged %>% 
+  drop_na(recalc)
+
+# ----------- compute correlations for AEI automation/augmentation and FoJ increase/decline ------
+
+
+cor(
+  merged$augmentation_pct,
+  merged$recalc,
+  use = "complete.obs"
+)
+
+
+# ----------- 7) match with foj AI roles dataset ------
+
+aijobs <- read.xlsx("aijobs_filtered.xlsx")
+
+# convert long dataset to wide-format
+
+aijobs <- aijobs %>% 
+  pivot_wider(names_from = option_sub,
+              values_from = c(count_option, count_total, share)
+  )
+
+# merge with AEI data
+
+merged <- merged %>% 
+  left_join(
+    aijobs %>% 
+      select(option, `share_Augmented by AI`, `share_Automated by AI`, `share_Not impacted by AI`),
+    by = c("Occupation" = "option")
+  )
+
+merged <- merged %>% 
   drop_na(Occupation)
+
+# replace NAs with zero in the FoJ data
+
+merged <- merged %>%
+  mutate(across(starts_with("share_"), ~ replace_na(., 0)))
+
+# ----------- 8) compute correlations for AEI automation/augmentation and FoJ automation/augmentation ------
+
+
+names(merged)
+
+cor(
+  merged$automation_pct,
+  merged$`share_Automated by AI`,
+  use = "complete.obs"
+)
+
+cor(
+  merged$augmentation_pct,
+  merged$`share_Augmented by AI`,
+  use = "complete.obs"
+)
+
+
